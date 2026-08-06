@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>INKWELL — a word game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;900&family=JetBrains+Mono:wght@500;700;800&display=swap');
+
+  :root{
+    --ink:      #1b2430;
+    --ink-2:    #232e3d;
+    --paper:    #ede6d6;
+    --paper-dim:#c9c1ae;
+    --marigold: #e8a33d;
+    --teal:     #4c7a78;
+    --rust:     #b5533c;
+    --line:     #3a4657;
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(232,163,61,0.06), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(76,122,120,0.08), transparent 45%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'JetBrains Mono', monospace;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:28px 16px 60px;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom:22px;
+    user-select:none;
+  }
+  .eyebrow{
+    font-size:11px;
+    letter-spacing:0.35em;
+    color:var(--marigold);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:900;
+    font-size:44px;
+    letter-spacing:0.02em;
+    margin:0;
+    color:var(--paper);
+    text-shadow: 3px 3px 0 rgba(0,0,0,0.25);
+  }
+  .sub{
+    font-size:12px;
+    color:var(--paper-dim);
+    margin-top:8px;
+    letter-spacing:0.03em;
+  }
+
+  #board{
+    display:grid;
+    grid-template-rows:repeat(6, 1fr);
+    gap:8px;
+    margin-bottom:26px;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:repeat(5, 54px);
+    gap:8px;
+  }
+  .tile{
+    width:54px;
+    height:54px;
+    border:2px solid var(--line);
+    border-radius:3px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Fraunces', serif;
+    font-weight:900;
+    font-size:26px;
+    color:var(--paper);
+    background:var(--ink-2);
+    transform:scale(1);
+    transition:transform 0.12s ease;
+  }
+  .tile.filled{
+    border-color:#57667a;
+    animation:pop 0.1s ease;
+  }
+  @keyframes pop{
+    0%{ transform:scale(0.9); }
+    100%{ transform:scale(1); }
+  }
+  .tile.stamp{
+    animation:stamp 0.35s ease forwards;
+  }
+  @keyframes stamp{
+    0%{ transform:scale(1.35) rotate(-4deg); opacity:0.4; }
+    60%{ transform:scale(0.96) rotate(1deg); opacity:1; }
+    100%{ transform:scale(1) rotate(0deg); }
+  }
+  .tile.correct{
+    background:var(--marigold);
+    border-color:var(--marigold);
+    color:var(--ink);
+  }
+  .tile.present{
+    background:var(--teal);
+    border-color:var(--teal);
+    color:var(--paper);
+  }
+  .tile.absent{
+    background:var(--ink-2);
+    border-color:var(--line);
+    color:var(--paper-dim);
+  }
+  .tile.shake{
+    animation:shake 0.4s ease;
+  }
+  @keyframes shake{
+    10%,90%{ transform:translateX(-2px); }
+    20%,80%{ transform:translateX(4px); }
+    30%,50%,70%{ transform:translateX(-8px); }
+    40%,60%{ transform:translateX(8px); }
+  }
+
+  #message{
+    min-height:20px;
+    font-size:13px;
+    letter-spacing:0.05em;
+    color:var(--rust);
+    margin-bottom:14px;
+    text-transform:uppercase;
+    font-weight:700;
+  }
+
+  #keyboard{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    width:100%;
+    max-width:480px;
+  }
+  .krow{
+    display:flex;
+    justify-content:center;
+    gap:6px;
+  }
+  .key{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size:13px;
+    border:none;
+    border-radius:4px;
+    background:var(--ink-2);
+    color:var(--paper);
+    border-bottom:3px solid var(--line);
+    padding:14px 0;
+    min-width:34px;
+    flex:1;
+    cursor:pointer;
+    transition:background 0.15s, transform 0.05s;
+    user-select:none;
+  }
+  .key:active{ transform:translateY(2px); border-bottom-width:1px; }
+  .key.wide{ flex:1.6; font-size:11px; letter-spacing:0.05em; }
+  .key.correct{ background:var(--marigold); color:var(--ink); border-color:#c8862a; }
+  .key.present{ background:var(--teal); color:var(--paper); border-color:#3a615f; }
+  .key.absent{ background:#151c26; color:#5a6577; border-color:#151c26; }
+
+  #newgame{
+    margin-top:22px;
+    background:transparent;
+    border:2px solid var(--marigold);
+    color:var(--marigold);
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    font-size:12px;
+    padding:10px 22px;
+    border-radius:3px;
+    cursor:pointer;
+    display:none;
+    transition:background 0.15s, color 0.15s;
+  }
+  #newgame:hover{ background:var(--marigold); color:var(--ink); }
+
+  @media (max-width:400px){
+    .row{ grid-template-columns:repeat(5, 46px); }
+    .tile{ width:46px; height:46px; font-size:22px; }
+    h1{ font-size:34px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+
+  #help-btn{
+    position:fixed;
+    top:20px;
+    right:20px;
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    border:2px solid var(--marigold);
+    background:var(--ink-2);
+    color:var(--marigold);
+    font-family:'Fraunces',serif;
+    font-weight:900;
+    font-size:18px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+    transition:background 0.15s,color 0.15s;
+  }
+  #help-btn:hover{ background:var(--marigold); color:var(--ink); }
+
+  #overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(10,14,20,0.78);
+    z-index:30;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+  #overlay.show{ display:flex; }
+  #howto{
+    background:var(--ink-2);
+    border:2px solid var(--line);
+    border-radius:6px;
+    max-width:420px;
+    width:100%;
+    padding:26px 24px;
+    position:relative;
+  }
+  #howto h2{
+    font-family:'Fraunces',serif;
+    font-weight:900;
+    font-size:24px;
+    margin:0 0 14px;
+    color:var(--marigold);
+  }
+  #howto ol{
+    margin:0 0 16px;
+    padding-left:20px;
+    font-size:13px;
+    line-height:1.8;
+    color:var(--paper);
+  }
+  #howto ol li{ margin-bottom:6px; }
+  .legend{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:18px;
+    font-size:12px;
+  }
+  .legend-row{ display:flex; align-items:center; gap:10px; }
+  .swatch{ width:20px; height:20px; border-radius:3px; flex-shrink:0; }
+  .swatch.c{ background:var(--marigold); }
+  .swatch.p{ background:var(--teal); }
+  .swatch.a{ background:var(--ink); border:1px solid var(--line); }
+  #close-help{
+    position:absolute;
+    top:14px;
+    right:14px;
+    background:none;
+    border:none;
+    color:var(--paper-dim);
+    font-size:18px;
+    cursor:pointer;
+  }
+  #close-help:hover{ color:var(--paper); }
+
+  footer{
+    margin-top:34px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:var(--paper-dim);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+  footer svg{ width:20px; height:20px; }
+</style>
+</head>
+<body>
+
+<button id="help-btn" aria-label="How to play">?</button>
+
+<div id="overlay">
+  <div id="howto">
+    <button id="close-help" aria-label="Close">✕</button>
+    <h2>How to Play</h2>
+    <ol>
+      <li>Guess the secret 5-letter word.</li>
+      <li>Type a word and press <strong>Enter</strong> to submit your guess.</li>
+      <li>Each tile changes color to give you a clue.</li>
+      <li>Use those clues to narrow down your next guess.</li>
+      <li>You have <strong>6 tries</strong> to find the word. Good luck!</li>
+    </ol>
+    <div class="legend">
+      <div class="legend-row"><span class="swatch c"></span> Correct letter, correct spot</div>
+      <div class="legend-row"><span class="swatch p"></span> Correct letter, wrong spot</div>
+      <div class="legend-row"><span class="swatch a"></span> Letter not in the word</div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="eyebrow">Six Presses, One Word</div>
+  <h1>INKWELL</h1>
+  <div class="sub">Guess the five-letter word before the ink runs dry.</div>
+</header>
+
+<div id="board"></div>
+<div id="message"></div>
+<div id="keyboard"></div>
+<button id="newgame">Set New Type →</button>
+
+<footer>
+  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M4 20L14 10" stroke="#e8a33d" stroke-width="2" stroke-linecap="round"/>
+    <path d="M13 5L19 11L15 15L9 9L13 5Z" stroke="#e8a33d" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="16" cy="8" r="1" fill="#e8a33d"/>
+  </svg>
+  Designed by Bhavana
+</footer>
+
+<script>
+const WORDS = [
+  "CRANE","SLATE","TOAST","GRIND","PRINT","QUILL","BROTH","STAMP","PAPER","INKED",
+  "SCOLD","PLANK","BLAZE","FROST","GLYPH","SHARD","VIVID","MAPLE","TRUCE","WOVEN",
+  "CHALK","DUSKY","EMBER","FABLE","GRAVY","HONEY","IVORY","JOLLY","KNEEL","LODGE",
+  "MIRTH","NOBLE","OASIS","PLUMB","QUART","TARUN","RIVET","STONE","TIGER","URBAN","VAULT"
+];
+const ANSWER = WORDS[Math.floor(Math.random()*WORDS.length)];
+const ROWS = 6, COLS = 5;
+let currentRow = 0, currentCol = 0, gameOver = false;
+let grid = Array.from({length:ROWS},()=>Array(COLS).fill(""));
+
+const board = document.getElementById('board');
+const message = document.getElementById('message');
+const keyboard = document.getElementById('keyboard');
+const newGameBtn = document.getElementById('newgame');
+
+function buildBoard(){
+  board.innerHTML = "";
+  for(let r=0;r<ROWS;r++){
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.id = 'row-'+r;
+    for(let c=0;c<COLS;c++){
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.id = `tile-${r}-${c}`;
+      row.appendChild(tile);
+    }
+    board.appendChild(row);
+  }
+}
+
+const KEYS = [
+  ["Q","W","E","R","T","Y","U","I","O","P"],
+  ["A","S","D","F","G","H","J","K","L"],
+  ["ENTER","Z","X","C","V","B","N","M","⌫"]
+];
+const keyState = {};
+
+function buildKeyboard(){
+  keyboard.innerHTML = "";
+  KEYS.forEach(rowKeys=>{
+    const krow = document.createElement('div');
+    krow.className = 'krow';
+    rowKeys.forEach(k=>{
+      const btn = document.createElement('button');
+      btn.className = 'key' + ((k==="ENTER"||k==="⌫") ? ' wide' : '');
+      btn.textContent = k;
+      btn.id = 'key-'+k;
+      btn.addEventListener('click', ()=>handleKey(k==="⌫"?"BACKSPACE":k));
+      krow.appendChild(btn);
+    });
+    keyboard.appendChild(krow);
+  });
+}
+
+function setMessage(text, timeout){
+  message.textContent = text;
+  if(timeout){
+    setTimeout(()=>{ if(message.textContent===text) message.textContent=""; }, timeout);
+  }
+}
+
+function handleKey(key){
+  if(gameOver) return;
+  if(key==="ENTER"){ submitGuess(); return; }
+  if(key==="BACKSPACE"){ deleteLetter(); return; }
+  if(/^[A-Z]$/.test(key)){ addLetter(key); }
+}
+
+function addLetter(letter){
+  if(currentCol>=COLS) return;
+  grid[currentRow][currentCol] = letter;
+  const tile = document.getElementById(`tile-${currentRow}-${currentCol}`);
+  tile.textContent = letter;
+  tile.classList.add('filled');
+  currentCol++;
+}
+
+function deleteLetter(){
+  if(currentCol<=0) return;
+  currentCol--;
+  grid[currentRow][currentCol] = "";
+  const tile = document.getElementById(`tile-${currentRow}-${currentCol}`);
+  tile.textContent = "";
+  tile.classList.remove('filled');
+}
+
+function shakeRow(r){
+  for(let c=0;c<COLS;c++){
+    document.getElementById(`tile-${r}-${c}`).classList.add('shake');
+  }
+  setTimeout(()=>{
+    for(let c=0;c<COLS;c++){
+      document.getElementById(`tile-${r}-${c}`).classList.remove('shake');
+    }
+  },400);
+}
+
+function submitGuess(){
+  if(currentCol < COLS){
+    setMessage("Not enough letters", 1200);
+    shakeRow(currentRow);
+    return;
+  }
+  const guess = grid[currentRow].join("");
+
+  const result = Array(COLS).fill('absent');
+  const answerArr = ANSWER.split("");
+  const guessArr = guess.split("");
+  const used = Array(COLS).fill(false);
+
+  for(let i=0;i<COLS;i++){
+    if(guessArr[i]===answerArr[i]){
+      result[i]='correct';
+      used[i]=true;
+    }
+  }
+  for(let i=0;i<COLS;i++){
+    if(result[i]==='correct') continue;
+    const idx = answerArr.findIndex((l,j)=> l===guessArr[i] && !used[j]);
+    if(idx!==-1){
+      result[i]='present';
+      used[idx]=true;
+    }
+  }
+
+  result.forEach((state,i)=>{
+    const tile = document.getElementById(`tile-${currentRow}-${i}`);
+    setTimeout(()=>{
+      tile.classList.add(state,'stamp');
+      const letter = guessArr[i];
+      const rank = {absent:0, present:1, correct:2};
+      if(!keyState[letter] || rank[state] > rank[keyState[letter]]){
+        keyState[letter] = state;
+        const keyBtn = document.getElementById('key-'+letter);
+        keyBtn.classList.remove('absent','present','correct');
+        keyBtn.classList.add(state);
+      }
+    }, i*180);
+  });
+
+  const isWin = guess === ANSWER;
+
+  setTimeout(()=>{
+    if(isWin){
+      gameOver = true;
+      const lines = ["First press!","Sharp eye.","Well set.","Solid.","Phew — got it."];
+      setMessage(lines[Math.min(currentRow,4)]);
+      newGameBtn.style.display = 'inline-block';
+    } else if(currentRow === ROWS-1){
+      gameOver = true;
+      setMessage(`Out of ink. Word was ${ANSWER}.`);
+      newGameBtn.style.display = 'inline-block';
+    } else {
+      currentRow++;
+      currentCol = 0;
+    }
+  }, COLS*180 + 150);
+}
+
+document.addEventListener('keydown', (e)=>{
+  if(gameOver) return;
+  const k = e.key.toUpperCase();
+  if(k==="ENTER") handleKey("ENTER");
+  else if(k==="BACKSPACE") handleKey("BACKSPACE");
+  else if(/^[A-Z]$/.test(k)) handleKey(k);
+});
+
+newGameBtn.addEventListener('click', ()=>{ location.reload(); });
+
+const helpBtn = document.getElementById('help-btn');
+const overlay = document.getElementById('overlay');
+const closeHelp = document.getElementById('close-help');
+helpBtn.addEventListener('click', ()=> overlay.classList.add('show'));
+closeHelp.addEventListener('click', ()=> overlay.classList.remove('show'));
+overlay.addEventListener('click', (e)=>{ if(e.target===overlay) overlay.classList.remove('show'); });
+
+buildBoard();
+buildKeyboard();
+</script>
+
+</body>
+</html>
